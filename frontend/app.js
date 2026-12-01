@@ -1,60 +1,71 @@
+
+
+
 const API_URL = "http://localhost:8000";
 const METHODES = [
     { id: "contenu", libelle: "Par genres" },
     { id: "collaboratif", libelle: "Par spectateurs" },
 ];
-const NOMS_TYPES = {
-    TV: "Série TV", Movie: "Film", OVA: "OVA",
-    ONA: "ONA", Special: "Spécial", Music: "Clip musical",
-};
-const LIBELLES_STATS = {
-    animes_count: "anime", nb_animes: "anime",
-    genres_count: "genres", nb_genres: "genres",
-    ratings_count: "notes", notes_count: "notes", nb_notes: "notes", nb_ratings: "notes",
-    users_count: "spectateurs", nb_utilisateurs: "spectateurs",
+const TYPES = { TV: "Série TV", Movie: "Film", OVA: "OVA", ONA: "ONA", Special: "Spécial", Music: "Clip" };
+
+const TEINTES = {
+    Action: 8, Adventure: 28, Comedy: 45, Drama: 280, Romance: 335, "Sci-Fi": 195, Fantasy: 260,
+    Horror: 350, Mystery: 235, "Slice of Life": 150, Sports: 20, Supernatural: 290,
+    Psychological: 310, Mecha: 210, Magic: 270, School: 170,
 };
 
 const $ = (id) => document.getElementById(id);
-
 let animeOuvert = null;
 let methodeChoisie = METHODES[0].id;
 let graphique = null;
-let minuteurRecherche = null;
+let minuteur = null;
 
 
-// Outils
-async function api(chemin) {
-    const res = await fetch(API_URL + chemin);
-    if (!res.ok) throw Object.assign(new Error(`Erreur ${res.status}`), { status: res.status });
-    return res.json();
+async function api(chemin, parametres = {}) {
+    const url = new URL(chemin, API_URL);
+    Object.entries(parametres).forEach(([cle, valeur]) => valeur && url.searchParams.set(cle, valeur));
+    const reponse = await fetch(url);
+    if (!reponse.ok) throw Object.assign(new Error(`Erreur ${reponse.status}`), { status: reponse.status });
+    return reponse.json();
 }
 
-const liste = (data, cle) => Array.isArray(data) ? data : (data?.[cle] ?? data?.resultats ?? []);
-const fmtNombre = (n) => n == null ? "—" : Number(n).toLocaleString("fr-FR");
-const fmtNote = (n) => n == null ? "—" : Number(n).toFixed(2).replace(".", ",");
-
-function setMessage(id, texte, estErreur = false) {
-    const el = $(id);
-    el.textContent = texte;
-    el.classList.toggle("message--erreur", estErreur);
+function creer(balise, classe, texte) {
+    const noeud = document.createElement(balise);
+    if (classe) noeud.className = classe;
+    if (texte !== undefined) noeud.textContent = texte;
+    return noeud;
 }
 
-function remplirGenres(ul, genres, max = Infinity) {
-    ul.replaceChildren(...genres.slice(0, max).map((g) => {
-        const li = document.createElement("li");
-        li.className = "etiquette";
-        li.textContent = g;
-        return li;
-    }));
+const nombre = (n) => (n == null ? "?" : Number(n).toLocaleString("fr-FR"));
+const note = (n) => (n == null ? "?" : Number(n).toFixed(2).replace(".", ","));
+const duree = (ms) => `${Number(ms).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ms`;
+const episodes = (n) => (n == null ? "Inconnu" : nombre(n));
+
+function message(id, texte = "", erreur = false) {
+    $(id).textContent = texte;
+    $(id).classList.toggle("message--erreur", erreur);
 }
 
-// Statistiques & Genres
+function teinte(genre) {
+    return TEINTES[genre] ?? [...genre].reduce((somme, c) => somme + c.charCodeAt(0) * 7, 0) % 360;
+}
+
+function colorier(noeud, genres) {
+    const premiere = genres.length ? teinte(genres[0]) : 250;
+    const seconde = genres.length > 1 ? teinte(genres[1]) : (premiere + 50) % 360;
+    noeud.style.setProperty("--t1", premiere);
+    noeud.style.setProperty("--t2", seconde);
+}
+
+function etiquettes(liste, genres, max = genres.length) {
+    liste.replaceChildren(...genres.slice(0, max).map((genre) => creer("li", "etiquette", genre)));
+}
+
+/*  Catalogue  */
 async function chargerStats() {
     try {
         const stats = await api("/api/stats");
-        $("stats").textContent = Object.entries(stats)
-            .map(([k, v]) => `${fmtNombre(v)} ${LIBELLES_STATS[k] ?? k.replace(/^nb_|_count$/g, "")}`)
-            .join(" · ");
+        $("stats").textContent = `${nombre(stats.animes_count)} animes dans ${nombre(stats.genres_count)} genres`;
     } catch {
         $("stats").textContent = "";
     }
@@ -62,226 +73,201 @@ async function chargerStats() {
 
 async function chargerGenres() {
     try {
-        const genres = liste(await api("/api/genres"), "genres");
-        if (!genres.length) return;
-        $("filtre-genre").append(...genres.map((g) => new Option(g.nom, g.id)));
+        const genres = await api("/api/genres");
+        $("filtre-genre").append(...genres.map((genre) => new Option(genre.nom, genre.id)));
         $("champ-genre").hidden = false;
     } catch {
-        console.info("Route /api/genres absente.");
+        console.info("Route /api/genres absente : filtre par genre masqué.");
     }
 }
 
-// Catalogue & Recherche
-
 async function chargerCatalogue() {
-    const params = new URLSearchParams({ limit: 24 });
-    const q = $("recherche").value.trim();
-    if (q) params.set("q", q);
-    if ($("filtre-genre").value) params.set("genre_id", $("filtre-genre").value);
-    if ($("filtre-type").value) params.set("type_anime", $("filtre-type").value);
-
-    setMessage("message", "Chargement…");
+    message("message", "Chargement…");
     try {
-        const animes = liste(await api(`/api/animes?${params}`), "animes");
-        $("grille").replaceChildren();
-
-        if (!animes.length) {
-            $("compteur").textContent = "";
-            return setMessage("message", "Aucun anime ne correspond à ta recherche.");
-        }
-
-        setMessage("message", "");
-        $("compteur").textContent = `${animes.length} anime${animes.length > 1 ? "s" : ""} affiché${animes.length > 1 ? "s" : ""}`;
-        $("grille").append(...animes.map(creerCarte));
+        const animes = await api("/api/animes", {
+            q: $("recherche").value.trim(),
+            genre_id: $("filtre-genre").value,
+            type_anime: $("filtre-type").value,
+            limit: 24,
+        });
+        $("grille").replaceChildren(...animes.map(creerCarte));
+        $("compteur").textContent = animes.length ? `${animes.length} résultat${animes.length > 1 ? "s" : ""}, du plus populaire au moins populaire` : "";
+        message("message", animes.length ? "" : "Aucun anime ne correspond à ta recherche.");
     } catch {
         $("grille").replaceChildren();
         $("compteur").textContent = "";
-        setMessage("message", "Impossible de joindre l'API (port 8000).", true);
+        message("message", "Impossible de joindre l'API. Vérifie que Flask tourne sur le port 8000.", true);
     }
 }
 
 function creerCarte(anime) {
     const carte = $("modele-carte").content.firstElementChild.cloneNode(true);
-    carte.querySelector(".carte__type").textContent = NOMS_TYPES[anime.type] ?? anime.type ?? "Inconnu";
-    carte.querySelector(".carte__note").textContent = fmtNote(anime.note_moyenne);
+    colorier(carte, anime.genres);
+    carte.querySelector(".carte__type").textContent = TYPES[anime.type] ?? anime.type ?? "Inconnu";
+    carte.querySelector(".carte__note").textContent = note(anime.note_moyenne);
+    carte.querySelector(".carte__details").textContent = `${episodes(anime.nb_episodes)} ép., ${nombre(anime.nb_membres)} membres`;
+    etiquettes(carte.querySelector(".etiquettes"), anime.genres, 3);
 
-    const btn = carte.querySelector(".carte__titre button");
-    btn.textContent = anime.nom;
-    btn.onclick = () => ouvrirFiche(anime.id);
-
-    const ep = anime.nb_episodes == null ? "? épisodes" : `${anime.nb_episodes} ép.`;
-    carte.querySelector(".carte__details").textContent = `${ep} · ${fmtNombre(anime.nb_membres)} membres`;
-
-    remplirGenres(carte.querySelector(".etiquettes"), anime.genres ?? [], 4);
+    const bouton = carte.querySelector(".carte__titre button");
+    bouton.textContent = anime.nom;
+    bouton.onclick = () => ouvrirFiche(anime.id);
     return carte;
 }
 
-//  Fiche & Recommandations
-
-
+/*  Fiche et recommandations  */
 async function ouvrirFiche(id) {
     animeOuvert = id;
-    $("fiche-titre").textContent = "Chargement…";
-    ["fiche-type", "fiche-note", "fiche-episodes", "fiche-membres"].forEach((el) => $(el).textContent = "");
-    $("fiche-genres").replaceChildren();
     $("fiche-recos").replaceChildren();
-    setMessage("fiche-statut", "");
-
+    message("fiche-statut");
     if (!$("fiche").open) $("fiche").showModal();
+    $("fiche").scrollTop = 0;
 
     try {
         const anime = await api(`/api/animes/${id}`);
-        $("fiche-type").textContent = NOMS_TYPES[anime.type] ?? anime.type ?? "Inconnu";
+        if (id !== animeOuvert) return;
+        colorier($("fiche-entete"), anime.genres);
+        $("fiche-type").textContent = TYPES[anime.type] ?? anime.type ?? "Inconnu";
         $("fiche-titre").textContent = anime.nom;
-        $("fiche-note").textContent = fmtNote(anime.note_moyenne);
-        $("fiche-episodes").textContent = anime.nb_episodes ?? "Inconnu";
-        $("fiche-membres").textContent = fmtNombre(anime.nb_membres);
-        remplirGenres($("fiche-genres"), anime.genres ?? []);
+        $("fiche-note").textContent = note(anime.note_moyenne);
+        $("fiche-episodes").textContent = episodes(anime.nb_episodes);
+        $("fiche-membres").textContent = nombre(anime.nb_membres);
+        etiquettes($("fiche-genres"), anime.genres);
         chargerRecommandations();
-    } catch (err) {
-        $("fiche-titre").textContent = err.status === 404 ? "Anime introuvable" : "Erreur de chargement";
+    } catch {
+        $("fiche-titre").textContent = "Anime introuvable";
     }
 }
 
 function creerOnglets() {
-    $("fiche-methodes").replaceChildren(...METHODES.map((m) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "onglet";
-        btn.textContent = m.libelle;
-        btn.setAttribute("aria-pressed", m.id === methodeChoisie);
-        btn.onclick = () => {
-            methodeChoisie = m.id;
-            [...$("fiche-methodes").children].forEach((b, i) =>
-                b.setAttribute("aria-pressed", METHODES[i].id === methodeChoisie)
-            );
+    $("fiche-methodes").replaceChildren(...METHODES.map((methode) => {
+        const bouton = creer("button", "onglet", methode.libelle);
+        bouton.type = "button";
+        bouton.dataset.id = methode.id;
+        bouton.setAttribute("aria-pressed", methode.id === methodeChoisie);
+        bouton.onclick = () => {
+            methodeChoisie = methode.id;
+            document.querySelectorAll(".onglet").forEach((o) => o.setAttribute("aria-pressed", o.dataset.id === methodeChoisie));
             chargerRecommandations();
         };
-        return btn;
+        return bouton;
     }));
 }
 
 async function chargerRecommandations() {
     const id = animeOuvert;
+    const methode = methodeChoisie;
     $("fiche-recos").replaceChildren();
-    setMessage("fiche-statut", "Calcul des recommandations…");
+    message("fiche-statut", "Calcul des recommandations…");
 
     try {
-        const t0 = performance.now();
-        const data = await api(`/api/animes/${id}/recommandations?methode=${methodeChoisie}&limit=10`);
-        if (id !== animeOuvert) return;
-
-        const recos = liste(data, "recommandations");
-        if (!recos.length) return setMessage("fiche-statut", "Aucune recommandation trouvée.");
-
-        setMessage("fiche-statut", `${recos.length} propositions (${Math.round(performance.now() - t0)} ms)`);
-        $("fiche-recos").append(...recos.map(creerLigneReco));
-    } catch (err) {
-        if (id !== animeOuvert) return;
-        const msg = err.status === 404 ? "Méthode indisponible." : "Erreur de calcul.";
-        setMessage("fiche-statut", msg, err.status !== 404);
+        const donnees = await api(`/api/animes/${id}/recommandations`, { methode, limit: 10 });
+        if (id !== animeOuvert || methode !== methodeChoisie) return;
+        const recos = donnees.recommandations;
+        message("fiche-statut", recos.length ? `${recos.length} propositions calculées en ${duree(donnees.temps_ms)}` : "Aucune recommandation trouvée.");
+        $("fiche-recos").replaceChildren(...recos.map(creerReco));
+    } catch (erreur) {
+        if (id !== animeOuvert || methode !== methodeChoisie) return;
+        const absente = erreur.status === 404;
+        message("fiche-statut", absente ? "Cette méthode n'est pas encore disponible." : "Erreur pendant le calcul.", !absente);
     }
 }
 
-function creerLigneReco(reco) {
-    const anime = reco.anime ?? reco;
-    const li = document.createElement("li");
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "reco";
-    btn.innerHTML = `<span>${anime.nom}</span>` +
-        (reco.score != null ? `<span class="reco__score">similarité ${Math.round(reco.score * 100)} %</span>` : "");
-    btn.onclick = () => ouvrirFiche(anime.id);
-    li.append(btn);
-    return li;
+function creerReco({ anime, score, genres_communs: communs }) {
+    const ligne = creer("li", "reco");
+    const bouton = creer("button", "", anime.nom);
+    bouton.type = "button";
+    bouton.onclick = () => ouvrirFiche(anime.id);
+
+    const barre = creer("span", "reco__barre");
+    barre.append(creer("span"));
+    barre.firstChild.style.width = `${Math.round(score * 100)}%`;
+    const detail = creer("div", "reco__detail");
+    detail.append(barre, creer("span", "", communs.length ? `En commun : ${communs.join(", ")}` : "Aucun genre en commun"));
+
+    ligne.append(bouton, creer("span", "reco__score", `${Math.round(score * 100)} %`), detail);
+    return ligne;
 }
 
-//  Mesures de performance
-
+/* Performances*/
 async function chargerMesures() {
-    setMessage("message-mesures", "Chargement…");
+    message("message-mesures", "Chargement…");
     try {
-        const [resume, dernieres] = await Promise.all([api("/api/mesures/resume"), api("/api/mesures")]);
+        const resume = await api("/api/mesures/resume");
+        const vide = Object.keys(resume).length === 0;
+        message("message-mesures", vide ? "Aucune mesure pour l'instant. Ouvre la fiche d'un anime pour en créer." : "");
+        $("cartes-mesures").replaceChildren(...Object.entries(resume).map(([id, stats]) => creerCartePerf(id, stats)));
         dessinerGraphique(resume);
-        remplirTableauMesures(liste(dernieres, "mesures"));
-        setMessage("message-mesures", "");
     } catch {
-        setMessage("message-mesures", "Impossible de charger les mesures.", true);
+        message("message-mesures", "Impossible de charger les mesures.", true);
     }
+}
+
+const libelleMethode = (id) => METHODES.find((m) => m.id === id)?.libelle ?? id;
+
+function creerCartePerf(id, stats) {
+    const carte = creer("article", "perf");
+    carte.append(creer("p", "perf__methode", libelleMethode(id)), creer("p", "perf__valeur", duree(stats.temps_moyen_ms)));
+
+    const liste = creer("dl");
+    [["Médiane", duree(stats.temps_median_ms)],
+     ["Écart-type", duree(stats.ecart_type_ms)], ["Appels", nombre(stats.nb_appels)]]
+        .forEach(([nom, valeur]) => {
+            const bloc = creer("div");
+            bloc.append(creer("dt", "", nom), creer("dd", "", valeur));
+            liste.append(bloc);
+        });
+    carte.append(liste);
+    return carte;
 }
 
 function dessinerGraphique(resume) {
-    if (typeof Chart === "undefined") {
-        return setMessage("message-mesures", "Chart.js non chargé.", true);
-    }
+    if (typeof Chart === "undefined") return message("message-mesures", "Chart.js n'a pas pu être chargé.", true);
 
-    const keys = Object.keys(resume);
-    const labels = keys.map((id) => METHODES.find((m) => m.id === id)?.libelle ?? id);
-    const datasets = [
-        { label: "Min (ms)", data: keys.map((k) => resume[k].temps_min_ms), backgroundColor: "#dce3ff" },
-        { label: "Moyen (ms)", data: keys.map((k) => resume[k].temps_moyen_ms), backgroundColor: "#2b3cff" },
-        { label: "Max (ms)", data: keys.map((k) => resume[k].temps_max_ms), backgroundColor: "#d6224f" },
-    ];
+    const couleurs = ["#ff7aa8", "#7ad7ff", "#ffd166"];
+    const mesures = [["Min", "temps_min_ms"], ["Médiane", "temps_median_ms"], ["Moyenne", "temps_moyen_ms"],  ["Max", "temps_max_ms"]];
 
-    if (graphique) {
-        Object.assign(graphique.data, { labels, datasets });
-        return graphique.update();
-    }
-
+    Chart.defaults.color = "#b3add9";
+    Chart.defaults.font.family = "'Zen Kaku Gothic New', system-ui, sans-serif";
+    graphique?.destroy();
     graphique = new Chart($("graphique-mesures"), {
         type: "bar",
-        data: { labels, datasets },
-        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } },
+        data: {
+            labels: mesures.map(([nom]) => nom),
+            datasets: Object.keys(resume).map((id, i) => ({
+                label: libelleMethode(id),
+                data: mesures.map(([, cle]) => resume[id][cle]),
+                backgroundColor: couleurs[i % couleurs.length],
+                borderRadius: 6,
+            })),
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, grid: { color: "#3a3370" }, title: { display: true, text: "Temps (ms)" } },
+            },
+        },
     });
 }
 
-function remplirTableauMesures(mesures) {
-    const tbody = $("corps-mesures");
-    tbody.replaceChildren();
-
-    if (!mesures.length) {
-        tbody.insertRow().insertCell().textContent = "Aucune mesure : ouvre une fiche anime pour en créer.";
-        tbody.rows[0].cells[0].colSpan = 5;
-        return;
-    }
-
-    mesures.forEach((m) => {
-        const tr = tbody.insertRow();
-        [
-            m.methode,
-            m.anime_id,
-            Number(m.temps_ms).toFixed(1).replace(".", ","),
-            m.nb_resultats,
-            m.date_mesure ? new Date(m.date_mesure).toLocaleString("fr-FR") : "—",
-        ].forEach((val) => tr.insertCell().textContent = val ?? "—");
-    });
-}
-
-// Événements & Démarrage
-
-$("formulaire-recherche").onsubmit = (e) => {
-    e.preventDefault();
-    clearTimeout(minuteurRecherche);
-    chargerCatalogue();
-};
-$("recherche").oninput = () => {
-    clearTimeout(minuteurRecherche);
-    minuteurRecherche = setTimeout(chargerCatalogue, 300);
-};
+/*  Démarrage */
+$("formulaire-recherche").onsubmit = (e) => { e.preventDefault(); chargerCatalogue(); };
+$("recherche").oninput = () => { clearTimeout(minuteur); minuteur = setTimeout(chargerCatalogue, 300); };
 $("filtre-genre").onchange = chargerCatalogue;
 $("filtre-type").onchange = chargerCatalogue;
+$("bouton-actualiser").onclick = chargerMesures;
 
 $("fiche-fermer").onclick = () => $("fiche").close();
-$("fiche").onclick = (e) => { if (e.target === $("fiche")) $("fiche").close(); };
 $("fiche").onclose = chargerMesures;
-$("bouton-actualiser").onclick = chargerMesures;
+$("fiche").onclick = (e) => {
+    const zone = $("fiche").getBoundingClientRect();
+    const dehors = e.clientX < zone.left || e.clientX > zone.right || e.clientY < zone.top || e.clientY > zone.bottom;
+    if (dehors) $("fiche").close();
+};
 
 creerOnglets();
 chargerStats();
 chargerGenres();
 chargerCatalogue();
 chargerMesures();
-
-
-
-
