@@ -1,4 +1,9 @@
-# Recommandation d'anime : 
+# Recommandation d'anime : SAÉ 5.Real.01
+
+**Première version de l'application**
+
+**Dépôt Git :** https://github.com/Noe-gdv95/sae_recommandation_anime
+
 Application web qui recommande des anime à partir d'un anime choisi,
 et chronomètre chaque recommandation pour comparer les méthodes.
 
@@ -12,10 +17,20 @@ et chronomètre chaque recommandation pour comparer les méthodes.
 - Diakité Badjiry : frontend
 - Bouciouf Tallal : algorithme de recommandation
 
+## Contenu de cette première version
+- Catalogue, recherche par titre et filtre par format
+- Fiche d'un anime avec ses recommandations
+- **Méthode 1, par contenu** : indice de Jaccard sur les genres
+- Mesure du temps de chaque recommandation (graphique et tableau)
+- Méthode 2 (collaborative) prévue pour la version finale
+
 ## Installation
 
+> **Avec le zip du rendu :** le dossier `data/` et la base `backend/anime_reco.db`
+> sont déjà inclus. Il suffit de faire l'étape 2, puis de passer au Lancement.
+
 ### 1. Télécharger les données
-Le dataset n'est pas dans le dépôt (trop lourd).
+Le dataset n'est pas dans le dépôt Git (trop lourd).
 1. Télécharger le dataset sur Kaggle (lien ci-dessus).
 2. Créer un dossier `data/` à la racine du projet.
 3. Y placer `anime.csv` et `rating.csv`.
@@ -32,7 +47,8 @@ sae_recommandation_anime/
 ### 2. Créer l'environnement Python
 Depuis la racine du projet :
 ```bash
-python -m venv venv
+python -m venv venv      # Windows
+python3 -m venv venv     # Linux / macOS
 ```
 - Windows : `.\venv\Scripts\activate`
 - Linux / macOS : `source venv/bin/activate`
@@ -50,7 +66,7 @@ python init_db.py
 ```
 Le nettoyage crée `data/anime_propre.csv` et `data/rating_propre.csv`
 (il retire les notes à -1, les contenus pour adultes et les doublons).
-`init_db.py` crée `backend/anime_reco.db` .
+`init_db.py` crée la base `backend/anime_reco.db`.
 
 ## Lancement
 
@@ -62,7 +78,6 @@ L'API tourne sur http://localhost:8000
 
 **Terminal 2 : le site** (depuis `frontend/`)
 ```bash
-python -m http.server 5500
+python -m http.server 5500 
 ```
 Ouvrir http://localhost:5500
-
