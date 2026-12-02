@@ -7,7 +7,7 @@ class Rating(Base, BaseModelMixin):
 
     id = Column(Integer,primary_key=True, autoincrement=True)
     user_id = Column(Integer,nullable=False, index=True)
-    anime_id = Column(Integer,ForeignKey('animes.id', ondelete='CASCADE'), nullable=False)
+    anime_id = Column(Integer,ForeignKey('animes.id', ondelete='CASCADE'), nullable=False, index=True)
     rating = Column(Integer, nullable=False)
 
     anime = relationship("Anime", back_populates="ratings")
