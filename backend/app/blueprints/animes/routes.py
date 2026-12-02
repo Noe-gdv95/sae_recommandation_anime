@@ -8,7 +8,7 @@ anime_service = AnimeService()
 # --- LECTURE (GET avec filtres de recherche) ---
 @animes_bp.get('/api/animes')
 @animes_bp.input(AnimeSearchQuery, location='query')
-@animes_bp.output(AnimeResponse(many=True))
+@animes_bp.output(list[AnimeResponse])
 def get_animes(query_data): 
     animes = anime_service.get_all_animes(
         recherche=query_data.q,
