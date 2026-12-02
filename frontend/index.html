@@ -1,123 +1,109 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AnimeReco - Moteur de Recommandation</title>
+    <title>AnimeReco - Trouve ton prochain anime</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body>
     <header class="entete">
-        <a class="entete_logo" href="#accueil">AnimeReco</a>
-        <nav class="entete_nav" aria-label="Navigation principale">
+        <a class="logo" href="#accueil">AnimeReco</a>
+        <nav aria-label="Navigation principale">
             <a href="#catalogue">Catalogue</a>
             <a href="#mesures">Performances</a>
         </nav>
     </header>
 
-     <main>
+    <main>
+        <section class="hero" id="accueil">
+            <h1>Trouve ton prochain anime</h1>
+            <p class="hero__intro">Cherche un anime que tu as aimé, on te propose des titres qui lui ressemblent.</p>
 
-                <section class="accueil" id="accueil">
-            <div class="accueil_contenu">
-                <h1>Trouve ton prochain anime</h1>
-                <p class="accueil_intro">
-                    Cherche un anime que tu as aimé. On te propose des titres proches,
-                    selon leurs genres ou les goûts des autres spectateurs.
-                </p>
-
-                 <form class="recherche" id="formulaire-recherche" role="search">
-                    <label class="recherche_champ recherche_champ--texte">
-                        <span class="recherche__libelle">Titre</span>
-                        <input type="search" id="recherche" name="q"
-                               placeholder="Death Note, Naruto…" autocomplete="off">
-                    </label>
- 
-                    <label class="recherche_champ" id="champ-genre" hidden>
-                        <span class="recherche_libelle">Genre</span>
-                        <select id="filtre-genre" name="genre_id">
-                            <option value="">Tous les genres</option>
-                        </select>
-                    </label>
- 
-                    <label class="recherche_champ">
-                        <span class="recherche_libelle">Format</span>
-                        <select id="filtre-type" name="type_anime">
-                            <option value="">Tous les formats</option>
-                            <option value="TV">Série TV</option>
-                            <option value="Movie">Film</option>
-                            <option value="OVA">OVA</option>
-                            <option value="ONA">ONA</option>
-                            <option value="Special">Épisode spécial</option>
-                            <option value="Music">Clip musical</option>
-                        </select>
-                    </label>
-                </form>
- 
-                <p class="accueil_stats" id="stats"></p>
-            </div>
+            <form class="recherche" id="formulaire-recherche" role="search">
+                <label class="champ champ--large">
+                    <span>Titre</span>
+                    <input type="search" id="recherche" placeholder="Death Note, Naruto…" autocomplete="off">
+                </label>
+                <label class="champ" id="champ-genre" hidden>
+                    <span>Genre</span>
+                    <select id="filtre-genre"><option value="">Tous les genres</option></select>
+                </label>
+                <label class="champ">
+                    <span>Format</span>
+                    <select id="filtre-type">
+                        <option value="">Tous les formats</option>
+                        <option value="TV">Série TV</option>
+                        <option value="Movie">Film</option>
+                        <option value="OVA">OVA</option>
+                        <option value="ONA">ONA</option>
+                        <option value="Special">Épisode spécial</option>
+                        <option value="Music">Clip musical</option>
+                    </select>
+                </label>
+            </form>
+            <p class="hero__stats" id="stats"></p>
         </section>
 
         <section class="section" id="catalogue" aria-labelledby="titre-catalogue">
             <div class="section__entete">
                 <h2 id="titre-catalogue">Catalogue</h2>
-                <p class="section__compteur" id="compteur" aria-live="polite"></p>
+                <p id="compteur" aria-live="polite"></p>
             </div>
- 
             <p class="message" id="message" role="status"></p>
             <ul class="grille" id="grille"></ul>
         </section>
 
-                <section class="section" id="mesures" aria-labelledby="titre-mesures">
+        <section class="section" id="mesures" aria-labelledby="titre-mesures">
             <div class="section__entete">
-                <h2 id="titre-mesures">Temps de calcul des recommandations</h2>
+                <h2 id="titre-mesures">Performances</h2>
                 <button class="bouton" type="button" id="bouton-actualiser">Actualiser</button>
             </div>
-            <p class="section__intro">
-                Chaque recommandation demandée est chronométrée. Ce graphique compare
-                les méthodes entre elles.
-            </p>
- 
+            <p class="section__intro">Chaque recommandation est chronométrée côté serveur. Ouvre quelques fiches, puis compare les méthodes ici.</p>
             <p class="message" id="message-mesures" role="status"></p>
- 
-            <div class="mesures">
-                <div class="mesures__graphique">
-                    <canvas id="graphique-mesures"
-                            role="img"
-                            aria-label="Temps minimum, moyen et maximum par méthode de recommandation"></canvas>
-                </div>
- 
-                <div class="mesures__tableau">
-                    <table>
-                        <caption>Dernières mesures</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Méthode</th>
-                                <th scope="col">Anime</th>
-                                <th scope="col">Temps (ms)</th>
-                                <th scope="col">Résultats</th>
-                                <th scope="col">Date</th>
-                            </tr>
-                        </thead>
-                        <tbody id="corps-mesures"></tbody>
-                    </table>
-                </div>
+            <div class="perfs" id="cartes-mesures"></div>
+            <div class="graphique">
+                <canvas id="graphique-mesures" role="img" aria-label="Temps de calcul par méthode : minimum, médiane, moyenne, p95 et maximum"></canvas>
             </div>
         </section>
- 
     </main>
- 
-    <footer class="pied">
-        <p>SAE - Moteur de recommandation d'animes</p>
-    </footer>
-
-       <!-- FICHE D'UN ANIME -->
 
 
+    <dialog class="fiche" id="fiche" aria-labelledby="fiche-titre">
+        <header class="fiche__entete" id="fiche-entete">
+            <button class="fiche__fermer" type="button" id="fiche-fermer" aria-label="Fermer la fiche">×</button>
+            <p class="badge" id="fiche-type"></p>
+            <h2 id="fiche-titre"></h2>
+            <ul class="etiquettes" id="fiche-genres" aria-label="Genres"></ul>
+        </header>
+        <div class="fiche__corps">
+            <dl class="infos">
+                <div><dt>Note moyenne</dt><dd id="fiche-note"></dd></div>
+                <div><dt>Épisodes</dt><dd id="fiche-episodes"></dd></div>
+                <div><dt>Membres</dt><dd id="fiche-membres"></dd></div>
+            </dl>
+            <h3>Si tu as aimé cet anime</h3>
+            <div class="onglets" id="fiche-methodes" role="group" aria-label="Méthode de recommandation"></div>
+            <p class="message" id="fiche-statut" role="status"></p>
+            <ol class="recos" id="fiche-recos"></ol>
+        </div>
+    </dialog>
 
-
+    <template id="modele-carte">
+        <li class="carte">
+            <p class="badge carte__type"></p>
+            <p class="carte__note"></p>
+            <h3 class="carte__titre"><button type="button"></button></h3>
+            <p class="carte__details"></p>
+            <ul class="etiquettes"></ul>
+        </li>
+    </template>
 </body>
 </html>

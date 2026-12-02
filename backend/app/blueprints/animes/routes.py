@@ -1,9 +1,16 @@
 from apiflask import APIBlueprint, abort
 from app.services.AnimeService import AnimeService
 from .schemas import AnimeResponse, AnimeSearchQuery
+from app.services.ContenuService import ContenuService
+from app.services.MesureService import MesureService
 
 animes_bp = APIBlueprint('animes', __name__)
 anime_service = AnimeService()
+mesure_service = MesureService()
+
+services_recommandation = {
+    ContenuService.METHODE: ContenuService(),
+}
 
 # --- LECTURE (GET avec filtres de recherche) ---
 @animes_bp.get('/api/animes')
