@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional, Literal
 from pydantic import Field
 from app.blueprints.validation import BaseSchema
 
@@ -19,3 +19,21 @@ class AnimeSearchQuery(BaseSchema):
     genre_id: Optional[int] = None
     type_anime: Optional[str] = None
     limit: int = Field(default=20, ge=1, le=100)
+
+class RecommandationQuery(BaseSchema):
+    methode: Literal["contenu", "collaboratif"] = "contenu"
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class RecommandationItem(BaseSchema):
+    anime: AnimeResponse
+    score: float
+    genres_communs: Optional[List[str]] = None
+    fans_communs: Optional[int] = None
+
+
+class RecommandationResponse(BaseSchema):
+    methode: str
+    anime_id: int
+    temps_ms: float
+    recommandations: List[RecommandationItem]

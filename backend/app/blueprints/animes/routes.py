@@ -1,18 +1,19 @@
 from apiflask import APIBlueprint, abort
 from app.services.AnimeService import AnimeService
-from .schemas import AnimeResponse, AnimeSearchQuery
+from .schemas import AnimeResponse, AnimeSearchQuery, RecommandationQuery, RecommandationResponse
 from app.services.ContenuService import ContenuService
+from app.services.CollaboratifService import CollaboratifService
 from app.services.MesureService import MesureService
-
 animes_bp = APIBlueprint('animes', __name__)
 anime_service = AnimeService()
 mesure_service = MesureService()
 
 services_recommandation = {
     ContenuService.METHODE: ContenuService(),
+    CollaboratifService.METHODE: CollaboratifService(),
 }
 
-# --- LECTURE (GET avec filtres de recherche) ---
+# LECTURE (GET avec filtres de recherche) 
 @animes_bp.get('/api/animes')
 @animes_bp.input(AnimeSearchQuery, location='query')
 @animes_bp.output(list[AnimeResponse])
@@ -25,7 +26,7 @@ def get_animes(query_data):
     )
     return animes
 
-# --- LECTURE D'UN SEUL (GET par ID) ---
+# LECTURE D'UN SEUL (GET par ID)
 @animes_bp.get('/api/animes/<int:anime_id>')
 @animes_bp.output(AnimeResponse)
 def get_anime(anime_id):
@@ -40,3 +41,29 @@ def get_anime(anime_id):
 @animes_bp.get('/api/stats')
 def get_stats():
     return anime_service.get_home_stats()
+    
+
+# RECOMMANDATIONS (contenu ou collaboratif)
+@animes_bp.get('/api/animes/<int:anime_id>/recommandations')
+@animes_bp.input(RecommandationQuery, location='query')
+@animes_bp.output(RecommandationResponse)
+def get_recommandations(anime_id, query_data):
+    anime = anime_service.get_anime_by_id(anime_id)
+    if anime is None:
+        abort(404, message="Anime introuvable")
+
+    service = services_recommandation[query_data.methode]
+    recommandations, temps_ms = mesure_service.chronometrer(
+        query_data.methode,
+        anime_id,
+        service.recommander,
+        anime_id,
+        query_data.limit,
+    )
+
+    return {
+        "methode": query_data.methode,
+        "anime_id": anime_id,
+        "temps_ms": round(temps_ms, 2),
+        "recommandations": recommandations,
+    }
