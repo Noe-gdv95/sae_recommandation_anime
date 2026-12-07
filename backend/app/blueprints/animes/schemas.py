@@ -37,3 +37,19 @@ class RecommandationResponse(BaseSchema):
     anime_id: int
     temps_ms: float
     recommandations: List[RecommandationItem]
+
+
+class ComparerQuery(BaseSchema):
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class MethodeComparaison(BaseSchema):
+    temps_ms: float
+    recommandations: list[RecommandationItem]
+
+
+class ComparerResponse(BaseSchema):
+    anime_id: int
+    resultats: dict[str, MethodeComparaison]
+
+    

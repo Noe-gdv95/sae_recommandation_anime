@@ -1,6 +1,13 @@
 from apiflask import APIBlueprint, abort
 from app.services.AnimeService import AnimeService
-from .schemas import AnimeResponse, AnimeSearchQuery, RecommandationQuery, RecommandationResponse
+from .schemas import (
+    AnimeResponse,
+    AnimeSearchQuery,
+    RecommandationQuery,
+    RecommandationResponse,
+    ComparerQuery,
+    ComparerResponse,
+)
 from app.services.ContenuService import ContenuService
 from app.services.CollaboratifService import CollaboratifService
 from app.services.MesureService import MesureService
@@ -66,4 +73,32 @@ def get_recommandations(anime_id, query_data):
         "anime_id": anime_id,
         "temps_ms": round(temps_ms, 2),
         "recommandations": recommandations,
+    }
+
+# COMPARAISON DES DEUX METHODES (contenu vs collaboratif)
+@animes_bp.get('/api/animes/<int:anime_id>/comparer')
+@animes_bp.input(ComparerQuery, location='query')
+@animes_bp.output(ComparerResponse)
+def comparer_recommandations(anime_id, query_data):
+    anime = anime_service.get_anime_by_id(anime_id)
+    if anime is None:
+        abort(404, message="Anime introuvable")
+
+    resultats = {}
+    for methode, service in services_recommandation.items():
+        recommandations, temps_ms = mesure_service.chronometrer(
+            methode,
+            anime_id,
+            service.recommander,
+            anime_id,
+            query_data.limit,
+        )
+        resultats[methode] = {
+            "temps_ms": round(temps_ms, 2),
+            "recommandations": recommandations,
+        }
+
+    return {
+        "anime_id": anime_id,
+        "resultats": resultats,
     }
