@@ -12,6 +12,13 @@ def create_app():
     app.register_blueprint(animes_bp)
     app.register_blueprint(mesures_bp)
 
+    from app.blueprints.animes.routes import services_recommandation
+
+    with app.app_context():
+        for service in services_recommandation.values():
+            if hasattr(service, "charger_si_besoin"):
+                service.charger_si_besoin()
+
     @app.get('/')
     def home():
         return {"message": "API de recommandation d'Animes en ligne"}
